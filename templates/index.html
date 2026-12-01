@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manufatura Digital | STEAM EP-3</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">MD</div>
+      <div><strong>MANUFATURA</strong><span>DIGITAL · 2026/2</span></div>
+    </div>
+    <div class="side-label">PAINEL</div>
+    <a class="nav active" href="#inicio" data-section="inicio">▦ <span>Visão geral</span></a>
+    <a class="nav" href="#componentes" data-section="componentes">⌘ <span>Componentes</span></a>
+    <a class="nav" href="#conexoes" data-section="conexoes">⌁ <span>Mapeamento de pinos</span></a>
+    <div class="side-bottom">
+      <div class="device-status"><span class="dot"></span><div><b>Banco de dados</b><small>MySQL · manufatura_digital</small></div></div>
+      <small class="muted">Projeto STEAM EP-3</small>
+    </div>
+  </aside>
+
+  <main class="main" id="inicio">
+    <header class="topbar">
+      <div><div class="eyebrow">PROJETO / ROBÓTICA EDUCACIONAL</div><h1>Dashboard de Hardware</h1>
+      <p>Monitoramento do mapeamento de módulos, subsistemas e conexões do ESP32.</p></div>
+      <div class="top-tag"><span class="dot"></span> SISTEMA DE INVENTÁRIO</div>
+    </header>
+
+    {% if db_error %}
+      <section class="error-box">
+        <h2>Não foi possível conectar ao MySQL</h2>
+        <p>Verifique se o MySQL está iniciado, se o banco <b>manufatura_digital</b> existe e se as credenciais estão corretas.</p>
+        <code>{{ db_error }}</code>
+      </section>
+    {% else %}
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Total de conexões</span><span class="stat-icon">⌁</span></div><strong>{{ stats.total or 0 }}</strong><small>Registros cadastrados</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Módulos / grupos</span><span class="stat-icon">▦</span></div><strong>{{ stats.modules or 0 }}</strong><small>Tipos de módulo cadastrados</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Subsistemas</span><span class="stat-icon">⌘</span></div><strong>{{ stats.subsystems or 0 }}</strong><small>Subsistemas identificados</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Pinos vagos</span><span class="stat-icon">＋</span></div><strong>{{ stats.vacant or 0 }}</strong><small>Disponíveis conforme planilha</small></article>
+      </section>
+
+      <section class="content-grid" id="componentes">
+        <article class="panel chart-panel">
+          <div class="panel-heading"><div><h2>Distribuição por módulo</h2><p>Quantidade de registros em cada grupo</p></div><span class="mini-badge">MYSQL</span></div>
+          <div class="chart-wrap"><canvas id="moduleChart"></canvas></div>
+        </article>
+        <article class="panel info-panel">
+          <div class="panel-heading"><div><h2>Visão do projeto</h2><p>Resumo do mapeamento físico</p></div></div>
+          <div class="info-row"><span>Controlador</span><b>ESP32 DevKit V1</b></div>
+          <div class="info-row"><span>Banco de dados</span><b>manufatura_digital</b></div>
+          <div class="info-row"><span>Tabela principal</span><b>mapeamento_hardware</b></div>
+          <div class="info-row"><span>Equipamento</span><b>Empilhadeira STEAM EP-3</b></div>
+          <div class="info-note">Os dados exibidos são carregados diretamente da tabela MySQL. Os gráficos refletem os registros encontrados no banco.</div>
+        </article>
+      </section>
+
+      <section class="panel table-panel" id="conexoes">
+        <div class="panel-heading table-heading">
+          <div><h2>Mapeamento de conexões</h2><p>{{ records|length }} registro(s) exibido(s)</p></div>
+          <form class="filters" method="get" action="/">
+            <input type="search" name="q" placeholder="Buscar componente, GPIO, função..." value="{{ search }}">
+            <select name="module">
+              <option value="">Todos os módulos</option>
+              {% for item in modules %}
+                <option value="{{ item }}" {% if selected_module == item %}selected{% endif %}>{{ item }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Filtrar</button>
+            <a class="clear-btn" href="/">Limpar</a>
+          </form>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>ID</th><th>Módulo / Shield</th><th>Sub-sistema</th><th>Pino Shield</th><th>Pino ESP32</th><th>Nº pino</th><th>Tipo de sinal</th><th>Função no projeto</th><th>Observações</th></tr></thead>
+            <tbody>
+            {% for row in records %}
+              <tr>
+                <td class="id-cell">{{ row.id }}</td>
+                <td><b>{{ row.modulo_shield }}</b></td>
+                <td>{{ row.subsistema or '—' }}</td>
+                <td>{{ row.pino_shield or '—' }}</td>
+                <td><span class="gpio">{{ row.pino_esp32 or '—' }}</span></td>
+                <td>{{ row.numero_pino if row.numero_pino is not none else '—' }}</td>
+                <td>{{ row.tipo_sinal or '—' }}</td>
+                <td>{{ row.funcao_projeto or '—' }}</td>
+                <td>{{ row.observacoes or '—' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="9" class="empty">Nenhum registro encontrado.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <footer>INDD · MANUFATURA DIGITAL 2026/2 <span>Empilhadeira STEAM EP-3</span></footer>
+    {% endif %}
+  </main>
+</div>
+
+{% if not db_error %}
+<script>
+const labels = {{ module_data | map(attribute='modulo_shield') | list | tojson }};
+const values = {{ module_data | map(attribute='quantidade') | list | tojson }};
+
+const palette = [
+  '#7041C8', '#8B5BD6', '#A77BE8', '#BE9BEF',
+  '#59339F', '#9568D1', '#C7AFE9', '#8052BE',
+  '#D4C2EF', '#6540A6', '#A98ACF', '#7C65A5',
+  '#B69ACF', '#8A72B1', '#D0BDE6', '#9A83BD'
+];
+
+const valueLabels = {
+  id: 'valueLabels',
+  afterDatasetsDraw(chart) {
+    const {ctx} = chart;
+    ctx.save();
+    ctx.font = '600 11px Inter, Arial, sans-serif';
+    ctx.fillStyle = '#514765';
+    ctx.textBaseline = 'middle';
+
+    chart.getDatasetMeta(0).data.forEach((bar, index) => {
+      const value = chart.data.datasets[0].data[index];
+      ctx.fillText(String(value), bar.x + 8, bar.y);
+    });
+    ctx.restore();
+  }
+};
+
+new Chart(document.getElementById('moduleChart'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{
+      label: 'Registros',
+      data: values,
+      backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+      borderRadius: 6,
+      borderSkipped: false,
+      barThickness: 13,
+      maxBarThickness: 16,
+      categoryPercentage: 0.78
+    }]
+  },
+  plugins: [valueLabels],
+  options: {
+    indexAxis: 'y',
+    maintainAspectRatio: false,
+    responsive: true,
+    layout: { padding: { top: 4, right: 30, bottom: 2, left: 2 } },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#282238',
+        titleColor: '#FFFFFF',
+        bodyColor: '#EEE8F7',
+        padding: 11,
+        displayColors: false,
+        callbacks: {
+          label: context => ` ${context.parsed.x} registro(s)`
+        }
+      }
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        border: { display: false },
+        grid: { color: '#EEEAF4', drawTicks: false },
+        ticks: {
+          color: '#858093',
+          precision: 0,
+          stepSize: 1,
+          font: { family: 'Inter', size: 10 }
+        }
+      },
+      y: {
+        border: { display: false },
+        grid: { display: false },
+        ticks: {
+          color: '#514B60',
+          autoSkip: false,
+          padding: 9,
+          font: { family: 'Inter', size: 10, weight: '500' }
+        }
+      }
+    }
+  }
+});
+</script>
+{% endif %}
+
+<script>
+(() => {
+  const links = [...document.querySelectorAll('.sidebar .nav[data-section]')];
+  const sections = links
+    .map(link => document.getElementById(link.dataset.section))
+    .filter(Boolean);
+
+  function setActive(id) {
+    links.forEach(link => {
+      const active = link.dataset.section === id;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  links.forEach(link => {
+    link.addEventListener('click', event => {
+      const target = document.getElementById(link.dataset.section);
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      history.replaceState(null, '', '#' + link.dataset.section);
+      setActive(link.dataset.section);
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActive(visible.target.id);
+    }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, .15, .35, .6] });
+    sections.forEach(section => observer.observe(section));
+  }
+
+  const initial = location.hash.replace('#', '');
+  if (sections.some(section => section.id === initial)) {
+    setActive(initial);
+  }
+})();
+</script>
+
+</body>
+</html>
